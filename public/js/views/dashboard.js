@@ -2,6 +2,7 @@
 import { h, swap } from "../dom.js";
 import { contests as contestsApi, tasks as tasksApi, teams as teamsApi } from "../api.js";
 import { field, bindForm, runAction, withButton } from "../forms.js";
+import { refreshRealtimeRooms } from "../realtime.js";
 import { STATUSES, isClosed, formatDeadline, plural } from "../format.js";
 import {
   panel, contestList, loadingRows, emptyState, errorState, roleTag, countLine, countdownBadge, dueBadge,
@@ -44,6 +45,7 @@ export function dashboardView(ctx) {
     resetOnSuccess: true,
     onSubmit: async (values) => {
       const result = await teamsApi.create(values);
+      refreshRealtimeRooms();
       await loadTeams();
       return result;
     },
@@ -205,6 +207,12 @@ export function dashboardView(ctx) {
     root,
     title: "Dashboard",
     load,
+    // Realtime: every event is about one of my teams, and the dashboard shows all of them.
+    isRelevant: () => true,
+    teamName: (id) => {
+      const match = teamList && teamList.find((t) => t.id === id);
+      return match ? match.name : null;
+    },
     destroy: () => { alive = false; },
   };
 }

@@ -303,7 +303,17 @@ export function contestView(ctx) {
     root,
     title: "Contest",
     load,
-    get teamId() { return contest ? contest.teamId : null; },
+    // Realtime: anything in this contest's team may change what is on this page.
+    isRelevant: (change) => Boolean(contest) && change.teamId === contest.teamId,
+    teamName: () => (contest ? contest.teamName : null),
+    leavesWithTeam: true,
+    handleChange: (change) => {
+      if (change.kind === "contest" && change.action === "deleted" && change.id === contestId) {
+        ctx.navigate(`/teams/${contest.teamId}`);
+        return true;
+      }
+      return false;
+    },
     destroy: () => { alive = false; },
   };
 }

@@ -249,7 +249,9 @@ export function teamView(ctx) {
     root,
     title: "Team",
     load,
-    teamId,
+    isRelevant: (change) => change.teamId === teamId,
+    teamName: () => (team ? team.name : null),
+    leavesWithTeam: true,
     destroy: () => { alive = false; },
   };
 }

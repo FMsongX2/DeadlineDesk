@@ -8,6 +8,7 @@ import { dashboardView } from "./views/dashboard.js";
 import { teamView } from "./views/team.js";
 import { contestView } from "./views/contest.js";
 import { startCountdownTicker } from "./components.js";
+import { connectRealtime, disconnectRealtime } from "./realtime.js";
 
 const state = { user: null, view: null, afterSignIn: "/" };
 const main = document.getElementById("main");
@@ -58,6 +59,7 @@ function renderHeader() {
 function signedIn(user) {
   state.user = user;
   renderHeader();
+  connectRealtime(onTeamChange);
   const next = state.afterSignIn;
   state.afterSignIn = "/";
   navigate(next);
@@ -65,6 +67,7 @@ function signedIn(user) {
 
 function signedOut() {
   state.user = null;
+  disconnectRealtime();
   renderHeader();
   navigate("/signin");
 }
@@ -77,6 +80,56 @@ onUnauthorized((error) => {
   notify(error.message, "error");
   signedOut();
 });
+
+// ----- Realtime: refetch what is on screen when a teammate changes it -----
+const VERBS = { created: "added", updated: "updated", deleted: "deleted" };
+
+function describe(change, teamName) {
+  const who = change.by && change.by.name ? change.by.name : "A teammate";
+  const where = teamName ? ` in ${teamName}` : "";
+  switch (change.kind) {
+    case "contest":
+    case "task":
+      return `${who} ${VERBS[change.action] || "changed"} a ${change.kind}${where}`;
+    case "member":
+      if (change.action === "created") return `${who} joined ${teamName || "the team"}`;
+      return change.by && change.id === change.by.id ? `${who} left ${teamName || "the team"}` : `${who} removed a member${where}`;
+    case "team":
+      return change.action === "deleted" ? `${who} deleted ${teamName || "a team"}` : `${who} renamed ${teamName || "a team"}`;
+    default:
+      return `${who} made a change${where}`;
+  }
+}
+
+let refreshTimer = null;
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  // Several events in a burst (e.g. a member leaves and their tasks are unassigned) cause one refetch.
+  refreshTimer = setTimeout(() => {
+    if (state.user && state.view && state.view.load) state.view.load();
+  }, 200);
+}
+
+function onTeamChange(change) {
+  const view = state.view;
+  if (!state.user || !view) return;
+  if (change === null) return scheduleRefresh();
+  if (!view.isRelevant || !view.isRelevant(change)) return;
+
+  const byOther = !change.by || change.by.id !== state.user.id;
+  const teamName = view.teamName ? view.teamName(change.teamId) : null;
+  const removedMe = change.kind === "member" && change.action === "deleted" && change.id === state.user.id;
+  const teamGone = change.kind === "team" && change.action === "deleted";
+
+  if (byOther) {
+    notify(removedMe ? `${change.by ? change.by.name : "The owner"} removed you from ${teamName || "the team"}`
+      : describe(change, teamName), "info");
+  }
+  // Losing the team behind this page: leave it instead of showing "not found".
+  if ((removedMe || teamGone) && view.leavesWithTeam) return navigate("/");
+  if (view.handleChange && view.handleChange(change, byOther)) return;
+  scheduleRefresh();
+}
 
 function render() {
   const path = currentPath();
@@ -127,6 +180,7 @@ async function boot() {
     }
   }
   renderHeader();
+  if (state.user) connectRealtime(onTeamChange);
   window.addEventListener("hashchange", render);
   startCountdownTicker();
   render();
