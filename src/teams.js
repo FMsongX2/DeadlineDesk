@@ -71,6 +71,8 @@ function createTeamsRouter({ db, events }) {
       }
     });
     const teamId = create();
+    // The creator's open pages join the new team's realtime room without reconnecting.
+    events.emit("membership", { teamId, userId, action: "added" });
     res.status(201).json({ message: "Team created", team: teamSummary(db, teamId, userId) });
   });
 
@@ -129,6 +131,7 @@ function createTeamsRouter({ db, events }) {
         if (error.code !== "SQLITE_CONSTRAINT_UNIQUE") throw error;
       }
     }
+    announce(teamId, req, "team", "updated", teamId);
     res.json({ message: "New invite code created; the old one no longer works", team: teamSummary(db, teamId, req.session.userId) });
   });
 

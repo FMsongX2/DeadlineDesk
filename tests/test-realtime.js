@@ -55,6 +55,17 @@ test("only members of the team receive its changes", async () => {
   assert.equal("title" in b.events[0], false, "events carry ids, not team data");
 });
 
+test("a team created after connecting streams its changes to the creator at once", async () => {
+  const c = await connect(carol.cookie);
+  const own = (await carol.post("/api/teams", { name: "Carol's new team" })).body.team;
+  await settle();
+  await carol.post("/api/contests", { teamId: own.id, title: "Fresh contest", deadline: "2026-12-07T00:00:00Z" });
+  await carol.post(`/api/teams/${own.id}/invite-code`);
+  await settle();
+
+  assert.deepEqual(c.events.map((e) => `${e.teamId}:${e.kind}:${e.action}`), [`${own.id}:contest:created`, `${own.id}:team:updated`]);
+});
+
 test("a removed member hears the removal, then nothing more", async () => {
   const b = await connect(bob.cookie);
   await alice.delete(`/api/teams/${team.id}/members/${bob.user.id}`);
