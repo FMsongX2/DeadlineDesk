@@ -49,6 +49,14 @@ export function field({ name, label, type = "text", value = "", hint, options, o
   return { name, wrap, control, setError, clearError };
 }
 
+// Puts a button on the same row as the field's input (one-field forms such as "Join team"); returns the field wrapper.
+export function withButton(fieldObj, button) {
+  const row = h("div", { class: "input-row" });
+  fieldObj.control.replaceWith(row);
+  row.append(fieldObj.control, button);
+  return fieldObj.wrap;
+}
+
 // Wires a <form> to an async action. While it runs the submit button says what is happening; afterwards the
 // server's message appears as a toast, and a message naming a field also appears under that field.
 // Values stay in the form on failure.

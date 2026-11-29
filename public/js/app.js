@@ -4,7 +4,8 @@ import { auth, onUnauthorized } from "./api.js";
 import { icon } from "./icons.js";
 import { notify, notifyError } from "./toast.js";
 import { authView } from "./views/auth.js";
-import { homeView } from "./views/home.js";
+import { dashboardView } from "./views/dashboard.js";
+import { startCountdownTicker } from "./components.js";
 
 const state = { user: null, view: null, afterSignIn: "/" };
 const main = document.getElementById("main");
@@ -13,7 +14,7 @@ const header = document.getElementById("app-header");
 const routes = [
   { pattern: /^\/signin$/, view: authView("signin"), public: true },
   { pattern: /^\/register$/, view: authView("register"), public: true },
-  { pattern: /^\/$/, view: homeView },
+  { pattern: /^\/$/, view: dashboardView },
 ];
 
 const currentPath = () => location.hash.replace(/^#/, "") || "/";
@@ -123,6 +124,7 @@ async function boot() {
   }
   renderHeader();
   window.addEventListener("hashchange", render);
+  startCountdownTicker();
   render();
 }
 
