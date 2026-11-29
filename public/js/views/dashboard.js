@@ -2,7 +2,6 @@
 import { h, swap } from "../dom.js";
 import { contests as contestsApi, tasks as tasksApi, teams as teamsApi } from "../api.js";
 import { field, bindForm, runAction, withButton } from "../forms.js";
-import { refreshRealtimeRooms } from "../realtime.js";
 import { STATUSES, isClosed, formatDeadline, plural } from "../format.js";
 import {
   panel, contestList, loadingRows, emptyState, errorState, roleTag, countLine, countdownBadge, dueBadge,
@@ -45,7 +44,6 @@ export function dashboardView(ctx) {
     resetOnSuccess: true,
     onSubmit: async (values) => {
       const result = await teamsApi.create(values);
-      refreshRealtimeRooms();
       await loadTeams();
       return result;
     },

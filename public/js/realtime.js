@@ -55,11 +55,3 @@ export function disconnectRealtime() {
     socket = null;
   }
 }
-
-// The server picks a socket's team rooms when it connects. After creating a team, reconnect so the
-// new team's events reach this browser too.
-export function refreshRealtimeRooms() {
-  if (!socket) return;
-  socket.disconnect();
-  socket.connect();
-}
