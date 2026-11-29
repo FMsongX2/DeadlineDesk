@@ -27,6 +27,8 @@ How we work together (branches, commits, reviews): [CONTRIBUTING.md](CONTRIBUTIN
 - **Live updates**: when a teammate adds, edits or finishes something, open pages refresh and say who did it.
 - **Privacy by team**: nobody outside a team can see or change its contests and tasks, even by typing ids into the URL.
 
+![Contest page: deadline countdown, task checklist with assignees and due dates, contest details](docs/contest.png)
+
 ## Tech stack
 
 | Layer | Technology |
@@ -204,7 +206,7 @@ Each test file starts its own server on a free port with a throwaway database; n
 | `tests/test-login.js` | Unknown email and wrong password both get 401 with the same message and no cookie; registration validates every field; duplicate emails get 409; stored passwords are bcrypt hashes with cost ≥ 10 |
 | `tests/test-isolation.js` | User B sees none of User A's team data and gets 404 for every read or write by id; members get 403 for owner actions; the request body cannot set owner, creator or team; a removed member loses access at once |
 | `tests/test-session.js` | A cookie saved before logout is rejected afterwards; every private route answers 401 without a session; signing in issues a new session id |
-| `tests/test-realtime.js` | Sockets without a session are refused; only team members receive a team's events; removal and logout cut the stream |
+| `tests/test-realtime.js` | Sockets without a session are refused; only team members receive a team's events; a new team streams to its creator at once; removal and logout cut the stream |
 
 GitHub Actions runs the tests on Node 22 and 24 for every pull request; `main` only accepts reviewed pull requests with passing tests.
 
