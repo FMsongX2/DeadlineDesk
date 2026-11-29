@@ -6,6 +6,7 @@ const session = require("express-session");
 const { HttpError } = require("./errors");
 const { createAuthRouter } = require("./auth");
 const { createTeamsRouter } = require("./teams");
+const { createContestsRouter } = require("./contests");
 
 const COOKIE_NAME = "dd.sid";
 
@@ -30,6 +31,8 @@ function createApp({ db, sessionSecret, cookieSecure = false }) {
 
   app.use("/api", createAuthRouter({ db, events, cookieName: COOKIE_NAME, cookieOptions }));
   app.use("/api/teams", createTeamsRouter({ db, events }));
+  app.use("/api", createContestsRouter({ db, events }));
+
   app.use("/api", (req, res) => res.status(404).json({ message: "No such API endpoint" }));
   app.use(express.static(path.join(__dirname, "..", "public")));
 
