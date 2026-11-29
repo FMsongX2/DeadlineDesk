@@ -150,8 +150,9 @@ function createTeamsRouter({ db, events }) {
       db.prepare("UPDATE tasks SET assignee_id = NULL WHERE assignee_id = ? AND contest_id IN (SELECT id FROM contests WHERE team_id = ?)")
         .run(targetId, teamId);
     })();
-    events.emit("membership", { teamId, userId: targetId, action: "removed" });
+    // Announce before the room change so the removed member's open pages also hear it and leave the team view.
     announce(teamId, req, "member", "deleted", targetId);
+    events.emit("membership", { teamId, userId: targetId, action: "removed" });
     res.json({ message: targetId === me ? "You left the team" : "Member removed" });
   });
 
