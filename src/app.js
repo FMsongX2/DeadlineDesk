@@ -1,0 +1,50 @@
+// Express application: JSON API under /api, the single-page frontend from public/.
+const EventEmitter = require("events");
+const path = require("path");
+const express = require("express");
+const session = require("express-session");
+const { HttpError } = require("./errors");
+const { createAuthRouter } = require("./auth");
+
+const COOKIE_NAME = "dd.sid";
+
+function createApp({ db, sessionSecret, cookieSecure = false }) {
+  const app = express();
+  // Route handlers announce team changes here; the realtime layer forwards them to team members.
+  const events = new EventEmitter();
+  const cookieOptions = { httpOnly: true, sameSite: "lax", secure: cookieSecure };
+
+  app.disable("x-powered-by");
+  if (cookieSecure) app.set("trust proxy", 1);
+  app.use(express.json({ limit: "20kb" }));
+
+  const sessionMiddleware = session({
+    name: COOKIE_NAME,
+    secret: sessionSecret,
+    resave: false,
+    saveUninitialized: false,
+    cookie: { ...cookieOptions, maxAge: 8 * 60 * 60 * 1000 },
+  });
+  app.use(sessionMiddleware);
+
+  app.use("/api", createAuthRouter({ db, events, cookieName: COOKIE_NAME, cookieOptions }));
+
+  app.use("/api", (req, res) => res.status(404).json({ message: "No such API endpoint" }));
+  app.use(express.static(path.join(__dirname, "..", "public")));
+
+  // Every error becomes JSON with a message the frontend can show. Details of unexpected errors stay in the server log.
+  app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error);
+    if (error instanceof HttpError) {
+      return res.status(error.status).json(error.field ? { message: error.message, field: error.field } : { message: error.message });
+    }
+    if (error.type === "entity.parse.failed") return res.status(400).json({ message: "Request body must be valid JSON" });
+    if (error.type === "entity.too.large") return res.status(413).json({ message: "Request body is too large" });
+    console.error(error);
+    res.status(500).json({ message: "Something went wrong on the server. Please try again." });
+  });
+
+  return { app, events, sessionMiddleware };
+}
+
+module.exports = { createApp, COOKIE_NAME };
