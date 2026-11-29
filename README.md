@@ -4,7 +4,7 @@
 
 Students who enter contests and hackathons in teams juggle several of them at once. Each contest has its own deadline, its own deliverables (a 10-page PDF here, a 3-minute video there) and its own rules, announced on different sites. Teams track all of it in chat rooms and personal notes, so deadlines slip and nobody is sure who owns which part. DeadlineDesk gives each team a private board: contests sorted by deadline, a checklist of deliverables per contest, an owner for every task, and live updates when a teammate changes something.
 
-Final project for Advanced Web Programming, Seoultech, Fall 2026.
+Final project for Advanced Web Programming, Seoultech, Fall 2026. Presentation slides: [docs/Week14_DeadlineDesk.pdf](docs/Week14_DeadlineDesk.pdf).
 
 ![Dashboard: contests of all your teams sorted by deadline, your tasks and your teams](docs/dashboard.png)
 
