@@ -5,42 +5,26 @@ import { teams as teamsApi, contests as contestsApi } from "../api.js";
 import { field, bindForm, runAction } from "../forms.js";
 import { notify, notifyError } from "../toast.js";
 import { icon } from "../icons.js";
-import { STATUSES, fromLocalInput, formatTimestamp, plural } from "../format.js";
+import { formatTimestamp, plural } from "../format.js";
+import { contestFields, contestFormElement, contestBody } from "../contest-form.js";
 import {
   panel, contestList, loadingRows, emptyState, errorState, roleTag, backLink, confirmAction,
 } from "../components.js";
 
-// The add-contest form, shared with nothing else but kept separate for readability.
 function contestForm(teamId, onAdded) {
-  const fields = [
-    field({ name: "title", label: "Contest title", attrs: { maxlength: 120, autocomplete: "off" } }),
-    field({ name: "organizer", label: "Organizer", optional: true, attrs: { maxlength: 120, autocomplete: "off" } }),
-    field({
-      name: "url", label: "Link", type: "url", optional: true, hint: "The contest's notice page, starting with https://",
-      attrs: { maxlength: 500, inputmode: "url", autocomplete: "off" },
-    }),
-    field({ name: "deadline", label: "Deadline", type: "datetime-local", hint: "In your local time." }),
-    field({ name: "status", label: "Status", options: STATUSES, value: "planning" }),
-    field({
-      name: "notes", label: "Notes", type: "textarea", optional: true, rows: 3,
-      hint: "Required deliverables, format rules, submission steps.", attrs: { maxlength: 2000 },
-    }),
-  ];
-  const [title, organizer, url, deadline, status, notes] = fields;
-  const form = h("form", { class: "form-grid", "aria-label": "Add a contest" },
-    title.wrap, organizer.wrap, url.wrap, deadline.wrap, status.wrap, notes.wrap,
-    h("div", { class: "form-actions" }, h("button", { type: "submit", class: "btn btn-primary" }, icon("plus"), "Add contest")),
-  );
+  const fields = contestFields();
+  const form = contestFormElement(fields, "Add a contest",
+    h("button", { type: "submit", class: "btn btn-primary" }, icon("plus"), "Add contest"));
   bindForm(form, fields, {
     busyLabel: "Adding…",
     resetOnSuccess: true,
     onSubmit: async (values) => {
-      const result = await contestsApi.create({ ...values, teamId, deadline: fromLocalInput(values.deadline) });
+      const result = await contestsApi.create({ ...contestBody(values), teamId });
       await onAdded();
       return result;
     },
   });
-  return { form, focus: () => title.control.focus() };
+  return { form, focus: () => fields[0].control.focus() };
 }
 
 export function teamView(ctx) {

@@ -77,6 +77,8 @@ a:hover { color: var(--primary-hover); text-decoration-thickness: 2px; }
 }
 h1:focus, h1:focus-visible, main:focus { outline: none; }
 
+[hidden] { display: none !important; }
+
 .sr-only {
   position: absolute !important;
   width: 1px; height: 1px;
@@ -360,6 +362,11 @@ input[type="checkbox"] {
   .auth-panel { padding: 24px 20px; }
   .who-name { display: none; }
   .toasts { right: 16px; bottom: 16px; }
+}
+
+/* The brand already links to the dashboard; drop the duplicate nav link where it would crowd the header. */
+@media (max-width: 400px) {
+  .topnav { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -789,4 +796,79 @@ input[type="checkbox"] {
   .form-grid > * { grid-column: 1 / -1; }
   .back-link { margin-bottom: -8px; }
   .dialog-actions .btn { flex: 1; }
+}
+
+/* ---------- Contest page ---------- */
+.when-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 4px; }
+.when-line:empty { display: none; }
+.when-text { font-weight: 600; color: var(--ink); }
+.head-status { display: grid; gap: 4px; min-width: 200px; }
+.head-status label { font-size: 0.875rem; font-weight: 600; color: var(--ink-2); }
+
+.tasks-progress .meter-track { width: 96px; }
+
+.details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 10px 16px;
+  margin: 0;
+}
+.details dt { color: var(--ink-3); font-size: 0.9375rem; }
+.details dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.external { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.external-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.notes { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); display: grid; gap: 6px; }
+.notes h3 { font-size: 0.9375rem; }
+.notes-text { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 70ch; }
+.permission-note {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+  color: var(--ink-3);
+}
+.form-grid-single { grid-template-columns: minmax(0, 1fr); }
+.form-grid-single > * { grid-column: 1 / -1; }
+
+.task-row { align-items: flex-start; }
+.task-head { display: flex; align-items: flex-start; gap: 8px; }
+.task-head .task-title { flex: 1; padding-top: 1px; }
+.task-head .icon-btn { margin: -8px -8px 0 0; }
+.task-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  margin-top: 6px;
+}
+.mini-field { display: grid; gap: 2px; min-width: 0; }
+.mini-field label { font-size: 0.8125rem; font-weight: 600; color: var(--ink-3); }
+.select-small, .input-small { min-height: 40px; min-width: 0; padding-top: 6px; padding-bottom: 6px; font-size: 0.9375rem; }
+.select-small { width: 180px; }
+.input-small { width: 170px; }
+
+.task-add {
+  padding: 16px 20px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.task-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px 16px;
+}
+.task-form > .form-error, .task-form > [data-field="title"], .task-form > .form-actions { grid-column: 1 / -1; }
+
+@media (max-width: 560px) {
+  .head-status { min-width: 0; width: 100%; }
+  .task-add { padding: 16px; }
+  .task-form { grid-template-columns: minmax(0, 1fr); }
+  .task-form > * { grid-column: 1 / -1; }
+  .select-small, .input-small { width: 100%; }
+  .input-small { padding-left: 8px; padding-right: 6px; }
+  .select-small { padding-left: 8px; padding-right: 28px; background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%; }
+  .task-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, 1fr); }
+  .details { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .details dd + dt { margin-top: 10px; }
 }

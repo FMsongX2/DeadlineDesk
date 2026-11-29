@@ -6,6 +6,7 @@ import { notify, notifyError } from "./toast.js";
 import { authView } from "./views/auth.js";
 import { dashboardView } from "./views/dashboard.js";
 import { teamView } from "./views/team.js";
+import { contestView } from "./views/contest.js";
 import { startCountdownTicker } from "./components.js";
 
 const state = { user: null, view: null, afterSignIn: "/" };
@@ -17,6 +18,7 @@ const routes = [
   { pattern: /^\/register$/, view: authView("register"), public: true },
   { pattern: /^\/$/, view: dashboardView },
   { pattern: /^\/teams\/(\d+)$/, view: teamView },
+  { pattern: /^\/contests\/(\d+)$/, view: contestView },
 ];
 
 const currentPath = () => location.hash.replace(/^#/, "") || "/";

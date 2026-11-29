@@ -85,7 +85,8 @@ export function contestList(list, { showTeam = true, grouped = true } = {}) {
 export function dueBadge(dueDate, done) {
   if (!dueDate) return h("span", { class: "due due-none" }, "No due date");
   const tone = dueTone(dueDate, done);
-  const label = tone === "overdue" ? `Overdue · ${formatDay(dueDate)}` : `Due ${formatDay(dueDate)}`;
+  const label = tone === "overdue" ? `Overdue · was due ${formatDay(dueDate)}`
+    : tone === "today" ? "Due today" : `Due ${formatDay(dueDate)}`;
   return h("span", { class: `due due-${tone}` }, label);
 }
 
