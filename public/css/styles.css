@@ -472,7 +472,7 @@ input[type="checkbox"] {
 .stub-time { font-size: 0.75rem; color: var(--ink-3); white-space: nowrap; }
 .stub-overdue .stub-month, .stub-today .stub-month { background: var(--danger); }
 .stub-soon .stub-month { background: #b45d00; }
-.stub-closed .stub-month { background: #737a86; }
+.stub-closed .stub-month { background: #646b77; }
 .stub-closed .stub-day { color: var(--ink-3); }
 
 .contest-main { min-width: 0; display: grid; gap: 4px; }
