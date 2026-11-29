@@ -25,8 +25,8 @@ export function field({ name, label, type = "text", value = "", hint, options, o
   const error = h("p", { class: "field-error", id: errorId, hidden: true });
   const wrap = h("div", { class: "field", dataset: { field: name } },
     h("label", { for: id }, label, optional ? h("span", { class: "optional" }, " (optional)") : null),
-    hint ? h("p", { class: "field-hint", id: hintId }, hint) : null,
     control,
+    hint ? h("p", { class: "field-hint", id: hintId }, hint) : null,
     error,
   );
 
@@ -66,10 +66,12 @@ export function bindForm(form, fields, { onSubmit, busyLabel = "Saving…", rese
   form.prepend(formError);
   form.noValidate = true;   // the server validates; its message appears next to the field
 
+  let dismissLastError = () => {};
   const clearAll = () => {
     fields.forEach((f) => f.clearError());
     formError.hidden = true;
     formError.replaceChildren();
+    dismissLastError();
   };
 
   const showError = (error) => {
@@ -81,7 +83,7 @@ export function bindForm(form, fields, { onSubmit, busyLabel = "Saving…", rese
       formError.replaceChildren(icon("alert"), document.createTextNode(error.message));
       formError.hidden = false;
     }
-    notifyError(error);
+    dismissLastError = notifyError(error);
   };
 
   let busy = false;

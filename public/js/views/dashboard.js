@@ -4,7 +4,7 @@ import { contests as contestsApi, tasks as tasksApi, teams as teamsApi } from ".
 import { field, bindForm, runAction, withButton } from "../forms.js";
 import { STATUSES, isClosed, formatDeadline, plural } from "../format.js";
 import {
-  panel, contestRow, loadingRows, emptyState, errorState, roleTag, countLine, countdownBadge, dueBadge,
+  panel, contestList, loadingRows, emptyState, errorState, roleTag, countLine, countdownBadge, dueBadge,
 } from "../components.js";
 
 // Filters survive moving to a contest and back.
@@ -104,16 +104,7 @@ export function dashboardView(ctx) {
           ? h("a", { class: "btn btn-primary btn-small", href: `#/teams/${teamList[0].id}` }, `Add a contest to ${teamList[0].name}`)
           : null));
     }
-    const open = list.filter((c) => !isClosed(c.status));
-    const closed = list.filter((c) => isClosed(c.status));
-    const parts = [];
-    if (open.length) parts.push(h("ul", { class: "contest-list" }, open.map((c) => contestRow(c))));
-    else if (!filters.status) parts.push(h("p", { class: "muted list-note" }, "No open contests. Everything below is submitted or dropped."));
-    if (closed.length) {
-      if (!filters.status) parts.push(h("h3", { class: "list-subhead" }, `Submitted or dropped (${closed.length})`));
-      parts.push(h("ul", { class: "contest-list" }, closed.map((c) => contestRow(c))));
-    }
-    swap(deadlines.body, parts);
+    swap(deadlines.body, contestList(list, { grouped: !filters.status }));
   }
 
   // One line under the heading: how much is overdue and due this week, across every team.

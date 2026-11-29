@@ -50,14 +50,14 @@ export function contestRow(contest, { showTeam = true } = {}) {
   const meta = [];
   if (showTeam) meta.push(h("span", {}, contest.teamName));
   if (contest.organizer) meta.push(h("span", {}, contest.organizer));
-  meta.push(h("span", {}, formatDeadline(contest.deadline)));
 
   return h("li", { class: ["contest-row", isClosed(contest.status) && "is-closed"] },
     dateStub(contest.deadline, contest.status),
     h("div", { class: "contest-main" },
       h("h3", { class: "contest-title" },
         h("a", { href: `#/contests/${contest.id}`, dataset: { key: `contest-${contest.id}` } }, contest.title)),
-      h("p", { class: "contest-meta" }, meta),
+      meta.length ? h("p", { class: "contest-meta" }, meta) : null,
+      h("p", { class: "contest-when" }, h("span", { class: "sr-only" }, "Deadline: "), formatDeadline(contest.deadline)),
     ),
     h("div", { class: "contest-side" },
       statusPill(contest.status),
@@ -65,6 +65,21 @@ export function contestRow(contest, { showTeam = true } = {}) {
       countdownBadge(contest.deadline, contest.status),
     ),
   );
+}
+
+// Open contests first (by deadline), then the submitted or dropped ones under their own subheading.
+export function contestList(list, { showTeam = true, grouped = true } = {}) {
+  const rows = (items) => h("ul", { class: "contest-list" }, items.map((c) => contestRow(c, { showTeam })));
+  if (!grouped) return rows(list);
+  const open = list.filter((c) => !isClosed(c.status));
+  const closed = list.filter((c) => isClosed(c.status));
+  const parts = [];
+  if (open.length) parts.push(rows(open));
+  else parts.push(h("p", { class: "muted list-note" }, "No open contests. Everything below is submitted or dropped."));
+  if (closed.length) {
+    parts.push(h("h3", { class: "list-subhead" }, `Submitted or dropped (${closed.length})`), rows(closed));
+  }
+  return parts;
 }
 
 export function dueBadge(dueDate, done) {
@@ -132,7 +147,7 @@ export function confirmAction({ title, message, confirmLabel }) {
     const finish = (answer) => {
       if (dialog.open) dialog.close();
       dialog.remove();
-      if (opener && opener.isConnected && !answer) opener.focus();
+      if (opener && opener.isConnected) opener.focus();
       resolve(answer);
     };
     cancel.addEventListener("click", () => finish(false));

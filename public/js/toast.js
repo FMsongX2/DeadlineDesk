@@ -12,7 +12,7 @@ function regionFor(tone) {
 
 export function notify(message, tone = "success") {
   const region = regionFor(tone);
-  if (!region || !message) return;
+  if (!region || !message) return () => {};
 
   let timer;
   const dismiss = () => {
@@ -36,9 +36,11 @@ export function notify(message, tone = "success") {
   toast.addEventListener("focusin", () => clearTimeout(timer));
   toast.addEventListener("focusout", start);
   start();
+  return dismiss;
 }
 
+// Returns a function that removes the toast again (forms clear their old error when the user retries).
 export const notifyError = (error) => {
-  if (error && error.signedOut) return;   // the session ended; the sign-in screen already says so
-  notify(error && error.message ? error.message : "Something went wrong. Please try again.", "error");
+  if (error && error.signedOut) return () => {};   // the session ended; the sign-in screen already says so
+  return notify(error && error.message ? error.message : "Something went wrong. Please try again.", "error");
 };
