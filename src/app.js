@@ -10,6 +10,7 @@ const { createTeamsRouter } = require("./teams");
 const { createContestsRouter } = require("./contests");
 const { SqliteSessionStore } = require("./session-store");
 const { createLimits } = require("./limits");
+const { csrfGuard } = require("./csrf");
 
 const COOKIE_NAME = "dd.sid";
 
@@ -42,6 +43,7 @@ function createApp({ db, sessionSecret, cookieSecure = false }) {
     strictTransportSecurity: cookieSecure,
   }));
   if (cookieSecure) app.set("trust proxy", 1);
+  app.use("/api", csrfGuard);
   app.use(express.json({ limit: "20kb" }));
 
   // Sessions live in SQLite, so a restart keeps everyone signed in; logout still deletes the row.

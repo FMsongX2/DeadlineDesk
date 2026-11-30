@@ -2,13 +2,15 @@
 // joins one room per team the user belongs to, and only ever receives events for those teams.
 // Events carry ids, never team data: clients refetch through the API, which applies the usual checks.
 const { Server } = require("socket.io");
+const { isSameOriginRequest } = require("./csrf");
 
 const teamRoom = (teamId) => `team:${teamId}`;
 const userRoom = (userId) => `user:${userId}`;
 const sessionRoom = (sessionId) => `session:${sessionId}`;
 
 function attachRealtime(server, { db, events, sessionMiddleware }) {
-  const io = new Server(server);
+  // A page on another site cannot open a socket with the user's cookie (cross-site WebSocket hijacking).
+  const io = new Server(server, { allowRequest: (req, callback) => callback(null, isSameOriginRequest(req.headers)) });
   io.engine.use(sessionMiddleware);
 
   io.use((socket, next) => {
