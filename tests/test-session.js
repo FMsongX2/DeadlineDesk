@@ -1,4 +1,4 @@
-// Security test 3: an old session cookie stops working after logout (R8),
+// Security test 3: an old session cookie stops working after logout (R8), sessions survive a restart (SQLite store),
 // every private route needs a session (R9), and signing in issues a new session id.
 // Run alone with: node --test tests/test-session.js
 const { test, before, after } = require("node:test");
@@ -54,4 +54,33 @@ test("signing in issues a new session id and invalidates the previous one", asyn
   old.cookie = first;
   assert.equal((await old.get("/api/me")).status, 401);
   assert.equal((await bob.get("/api/me")).status, 200);
+});
+
+test("sessions survive a server restart, but a logged-out session stays dead", async () => {
+  const carol = await signUp(app, "Carol");
+  const dave = await signUp(app, "Dave");
+  const daveCookie = dave.cookie;
+  await dave.post("/api/logout");
+
+  await app.restart();
+  const kept = new Client(app.baseUrl);
+  kept.cookie = carol.cookie;
+  assert.equal((await kept.get("/api/me")).body.user.email, "carol@test.com");
+
+  const revoked = new Client(app.baseUrl);
+  revoked.cookie = daveCookie;
+  assert.equal((await revoked.get("/api/me")).status, 401);
+});
+
+test("expired sessions are never returned and are pruned from the database", async () => {
+  const erin = await signUp(app, "Erin");
+  const client = new Client(app.baseUrl);
+  client.cookie = erin.cookie;
+  app.db.prepare("UPDATE sessions SET expires = ?").run(Date.now() - 1000);
+  assert.equal((await client.get("/api/me")).status, 401);
+  const { SqliteSessionStore } = require("../src/session-store");
+  const store = new SqliteSessionStore(app.db);
+  store.prune();
+  store.close();
+  assert.equal(app.db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE expires <= ?").get(Date.now()).n, 0);
 });

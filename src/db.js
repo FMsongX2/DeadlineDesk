@@ -59,6 +59,14 @@ CREATE TABLE IF NOT EXISTS tasks (
 );
 CREATE INDEX IF NOT EXISTS tasks_contest ON tasks(contest_id);
 CREATE INDEX IF NOT EXISTS tasks_assignee ON tasks(assignee_id);
+
+-- express-session rows (src/session-store.js); expires is the cookie expiry in milliseconds since 1970.
+CREATE TABLE IF NOT EXISTS sessions (
+  sid TEXT PRIMARY KEY,
+  sess TEXT NOT NULL,
+  expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sessions_expires ON sessions(expires);
 `;
 
 function openDatabase(file) {
