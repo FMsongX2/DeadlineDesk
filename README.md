@@ -34,7 +34,7 @@ How we work together (branches, commits, reviews): [CONTRIBUTING.md](CONTRIBUTIN
 | Layer | Technology |
 |---|---|
 | Frontend | HTML, CSS, vanilla JavaScript modules, `fetch()` |
-| Backend | Node.js 22+, Express 4, express-session, bcryptjs, zod |
+| Backend | Node.js 22+, Express 4, express-session, express-rate-limit, bcryptjs, zod |
 | Realtime | Socket.IO 4, authenticated with the same session cookie |
 | Database | SQLite through better-sqlite3 |
 | Tests and CI | `node:test`, socket.io-client, GitHub Actions (Node 22 and 24) |
@@ -126,6 +126,8 @@ All endpoints take and return JSON. Errors are `{ "message": "...", "field": "..
 
 "Member" routes answer 404 to anyone outside the team, so they cannot even learn that a team or contest exists; "Owner" routes answer 403 to members who are not the owner.
 
+Rate limits (`src/limits.js`) answer 429: 10 failed sign-ins per email and network, 50 failed sign-ins per network, 10 new accounts per network per hour, and 20 wrong invite codes per user, each per 15 minutes unless stated. Only failures count for sign-in and invite codes, and unknown emails are limited like real ones.
+
 Realtime: a signed-in browser connects to Socket.IO on the same origin and receives `team:changed` events `{ teamId, kind, action, id, by }` for its teams only. Events carry ids, never team data; the page refetches through the API above.
 
 ## Database schema
@@ -181,7 +183,7 @@ Deleting a team cascades to its memberships, contests and tasks; deleting a cont
 | R2 | Relational tables joined by foreign keys, plus `users` | `src/db.js`: `memberships`, `contests`, `tasks` reference `users` and `teams` |
 | R3 | Parameterized SQL only | Every `db.prepare(...)` uses `?`; the two dynamic `UPDATE`s build column names from a fixed list (`src/contests.js`) |
 | R4 | Full CRUD on the main resource | Contests: `GET/POST /api/contests`, `GET/PATCH/DELETE /api/contests/:id` |
-| R5 | Correct status codes | 200, 201, 400, 401, 403, 404, 409, 413, 500 (`src/app.js` error handler) |
+| R5 | Correct status codes | 200, 201, 400, 401, 403, 404, 409, 413, 429, 500 (`src/app.js` error handler, `src/limits.js`) |
 | R6 | Server-side validation, duplicate email 409 | zod schemas in `src/schemas.js` for every body, query and URL parameter; `POST /api/register` in `src/auth.js` |
 | R7 | bcrypt, cost 10 or more | bcryptjs cost 12 (`src/auth.js`); `tests/test-login.js` checks the stored hashes |
 | R8 | httpOnly + sameSite cookie, regenerate on login, destroy on logout, one login error message | `src/app.js` (cookie), `startSession` and `/logout` in `src/auth.js`; sessions are stored in SQLite (`src/session-store.js`), so logout deletes the row and a restart keeps valid sign-ins; unknown emails are compared against a dummy hash so both failures take the same time |
@@ -195,7 +197,7 @@ Extension: **team-based authorization with roles** (owner/member, invite codes, 
 ## Security tests
 
 ```sh
-npm test                               # all tests (26), about 2 seconds
+npm test                               # all tests (30), about 6 seconds
 node --test tests/test-isolation.js    # one file
 ```
 
@@ -208,12 +210,14 @@ Each test file starts its own server on a free port with a throwaway database; n
 | `tests/test-session.js` | A cookie saved before logout is rejected afterwards, also after a restart; valid sessions survive a restart; expired sessions are refused and pruned; every private route answers 401 without a session; signing in issues a new session id |
 | `tests/test-realtime.js` | Sockets without a session are refused; only team members receive a team's events; a new team streams to its creator at once; removal and logout cut the stream |
 | `tests/test-validation.js` | Arrays, objects and numbers in text fields, malformed ids and non-boolean `done` get 400 with the field name; non-object bodies are rejected; PATCH ignores unknown keys |
+| `tests/test-rate-limit.js` | The 11th failed sign-in for an email gets 429 while correct sign-ins never count; unknown emails are limited the same way; invite-code guessing stops after 20 wrong codes; limits are announced in `RateLimit` headers |
 
 GitHub Actions runs the tests on Node 22 and 24 for every pull request; `main` only accepts reviewed pull requests with passing tests.
 
 ## Known limitations
 
-- No rate limiting on login or invite codes yet ([#10](../../issues/10)), no security headers ([#11](../../issues/11)); CSRF relies on `SameSite=Lax` cookies and JSON-only bodies until [#12](../../issues/12).
+- No security headers yet ([#11](../../issues/11)); CSRF relies on `SameSite=Lax` cookies and JSON-only bodies until [#12](../../issues/12).
+- Rate limits are counted per server process in memory and keyed by IP; behind a shared proxy all users share the per-network limits.
 - No email verification or password reset; contest deadlines are not imported from contest websites.
 - An open socket keeps receiving events until it disconnects even if its session expires in the meantime; the data itself always goes through the checked API.
 
@@ -221,7 +225,7 @@ GitHub Actions runs the tests on Node 22 and 24 for every pull request; `main` o
 
 - Started from the Week 11 Research Portal lab (registration, login, sessions, `requireAuth`, owner checks and the three test scripts). Changed: projects became teams, memberships, contests and tasks; ownership checks became membership and role checks in `src/access.js`; the tests run in-process against a throwaway database.
 - The Socket.IO setup follows the Week 12 real-time chat lab, extended with session authentication and per-team rooms.
-- Libraries: Express, express-session, better-sqlite3, bcryptjs, zod, dotenv, Socket.IO.
+- Libraries: Express, express-session, express-rate-limit, better-sqlite3, bcryptjs, zod, dotenv, Socket.IO.
 
 ## AI tools
 
