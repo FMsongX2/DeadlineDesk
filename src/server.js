@@ -10,12 +10,13 @@ function createDeadlineDesk({ databaseFile, sessionSecret, cookieSecure = false 
     throw new Error("SESSION_SECRET must be at least 32 characters");
   }
   const db = openDatabase(databaseFile);
-  const { app, events, sessionMiddleware } = createApp({ db, sessionSecret, cookieSecure });
+  const { app, events, sessionMiddleware, sessionStore } = createApp({ db, sessionSecret, cookieSecure });
   const server = http.createServer(app);
   const io = attachRealtime(server, { db, events, sessionMiddleware });
 
   const close = () => new Promise((resolve) => {
     io.close();
+    sessionStore.close();
     server.closeAllConnections?.();
     server.close(() => {
       db.close();

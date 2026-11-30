@@ -9,21 +9,31 @@ const { createDeadlineDesk } = require("../src/server");
 
 const PASSWORD = "Password123!";
 
+// `restart()` stops the server and starts a new one on the same database file and secret, like a redeploy.
 async function startApp() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "deadline-desk-test-"));
-  const desk = createDeadlineDesk({
-    databaseFile: path.join(dir, "test.db"),
-    sessionSecret: crypto.randomBytes(32).toString("hex"),
-  });
-  await new Promise((resolve) => desk.server.listen(0, "127.0.0.1", resolve));
-  return {
+  const sessionSecret = crypto.randomBytes(32).toString("hex");
+  const boot = async () => {
+    const desk = createDeadlineDesk({ databaseFile: path.join(dir, "test.db"), sessionSecret });
+    await new Promise((resolve) => desk.server.listen(0, "127.0.0.1", resolve));
+    return desk;
+  };
+  let desk = await boot();
+  const app = {
     baseUrl: `http://127.0.0.1:${desk.server.address().port}`,
     db: desk.db,
+    async restart() {
+      await desk.close();
+      desk = await boot();
+      app.baseUrl = `http://127.0.0.1:${desk.server.address().port}`;
+      app.db = desk.db;
+    },
     async stop() {
       await desk.close();
       fs.rmSync(dir, { recursive: true, force: true });
     },
   };
+  return app;
 }
 
 // A browser stand-in: remembers the session cookie the server sets, like a real browser would.

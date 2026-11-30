@@ -7,6 +7,7 @@ const { HttpError } = require("./errors");
 const { createAuthRouter } = require("./auth");
 const { createTeamsRouter } = require("./teams");
 const { createContestsRouter } = require("./contests");
+const { SqliteSessionStore } = require("./session-store");
 
 const COOKIE_NAME = "dd.sid";
 
@@ -20,9 +21,12 @@ function createApp({ db, sessionSecret, cookieSecure = false }) {
   if (cookieSecure) app.set("trust proxy", 1);
   app.use(express.json({ limit: "20kb" }));
 
+  // Sessions live in SQLite, so a restart keeps everyone signed in; logout still deletes the row.
+  const sessionStore = new SqliteSessionStore(db);
   const sessionMiddleware = session({
     name: COOKIE_NAME,
     secret: sessionSecret,
+    store: sessionStore,
     resave: false,
     saveUninitialized: false,
     cookie: { ...cookieOptions, maxAge: 8 * 60 * 60 * 1000 },
@@ -48,7 +52,7 @@ function createApp({ db, sessionSecret, cookieSecure = false }) {
     res.status(500).json({ message: "Something went wrong on the server. Please try again." });
   });
 
-  return { app, events, sessionMiddleware };
+  return { app, events, sessionMiddleware, sessionStore };
 }
 
 module.exports = { createApp, COOKIE_NAME };

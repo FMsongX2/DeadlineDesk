@@ -171,7 +171,7 @@ erDiagram
   }
 ```
 
-Deleting a team cascades to its memberships, contests and tasks; deleting a contest cascades to its tasks. The full schema is in [`src/db.js`](src/db.js).
+Deleting a team cascades to its memberships, contests and tasks; deleting a contest cascades to its tasks. A sixth table, `sessions`, holds express-session data so sign-ins survive a restart. The full schema is in [`src/db.js`](src/db.js).
 
 ## Security and the course requirements
 
@@ -184,7 +184,7 @@ Deleting a team cascades to its memberships, contests and tasks; deleting a cont
 | R5 | Correct status codes | 200, 201, 400, 401, 403, 404, 409, 413, 500 (`src/app.js` error handler) |
 | R6 | Server-side validation, duplicate email 409 | zod schemas in `src/schemas.js` for every body, query and URL parameter; `POST /api/register` in `src/auth.js` |
 | R7 | bcrypt, cost 10 or more | bcryptjs cost 12 (`src/auth.js`); `tests/test-login.js` checks the stored hashes |
-| R8 | httpOnly + sameSite cookie, regenerate on login, destroy on logout, one login error message | `src/app.js` (cookie), `startSession` and `/logout` in `src/auth.js`; unknown emails are compared against a dummy hash so both failures take the same time |
+| R8 | httpOnly + sameSite cookie, regenerate on login, destroy on logout, one login error message | `src/app.js` (cookie), `startSession` and `/logout` in `src/auth.js`; sessions are stored in SQLite (`src/session-store.js`), so logout deletes the row and a restart keeps valid sign-ins; unknown emails are compared against a dummy hash so both failures take the same time |
 | R9 | `requireAuth` on every private route | `src/auth.js`; used by the teams and contests routers; `tests/test-session.js` calls every private route without a session |
 | R10 | Records filtered by the session user; ids never from the browser | `src/access.js` joins `memberships` on `req.session.userId` for every team, contest and task; creators come from the session |
 | R11 | `fetch()` for every call, server messages shown, `textContent` instead of `innerHTML` | All requests go through `api()` in `public/js/api.js`; `h()` in `public/js/dom.js` builds elements with `textContent` and only accepts http(s) or in-app links; no `innerHTML` anywhere in `public/` |
@@ -195,7 +195,7 @@ Extension: **team-based authorization with roles** (owner/member, invite codes, 
 ## Security tests
 
 ```sh
-npm test                               # all tests (24), about 2 seconds
+npm test                               # all tests (26), about 2 seconds
 node --test tests/test-isolation.js    # one file
 ```
 
@@ -205,7 +205,7 @@ Each test file starts its own server on a free port with a throwaway database; n
 |---|---|
 | `tests/test-login.js` | Unknown email and wrong password both get 401 with the same message and no cookie; registration validates every field; duplicate emails get 409; stored passwords are bcrypt hashes with cost ≥ 10 |
 | `tests/test-isolation.js` | User B sees none of User A's team data and gets 404 for every read or write by id; members get 403 for owner actions; the request body cannot set owner, creator or team; a removed member loses access at once |
-| `tests/test-session.js` | A cookie saved before logout is rejected afterwards; every private route answers 401 without a session; signing in issues a new session id |
+| `tests/test-session.js` | A cookie saved before logout is rejected afterwards, also after a restart; valid sessions survive a restart; expired sessions are refused and pruned; every private route answers 401 without a session; signing in issues a new session id |
 | `tests/test-realtime.js` | Sockets without a session are refused; only team members receive a team's events; a new team streams to its creator at once; removal and logout cut the stream |
 | `tests/test-validation.js` | Arrays, objects and numbers in text fields, malformed ids and non-boolean `done` get 400 with the field name; non-object bodies are rejected; PATCH ignores unknown keys |
 
@@ -213,7 +213,6 @@ GitHub Actions runs the tests on Node 22 and 24 for every pull request; `main` o
 
 ## Known limitations
 
-- Sessions are kept in memory, so restarting the server signs everyone out ([#14](../../issues/14)).
 - No rate limiting on login or invite codes yet ([#10](../../issues/10)), no security headers ([#11](../../issues/11)); CSRF relies on `SameSite=Lax` cookies and JSON-only bodies until [#12](../../issues/12).
 - No email verification or password reset; contest deadlines are not imported from contest websites.
 - An open socket keeps receiving events until it disconnects even if its session expires in the meantime; the data itself always goes through the checked API.
