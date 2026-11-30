@@ -3,9 +3,7 @@ const express = require("express");
 const { HttpError } = require("./errors");
 const { requireAuth } = require("./auth");
 const { requireMember, contestForUser, taskForUser, roleIn } = require("./access");
-const validate = require("./validate");
-
-const STATUSES = ["planning", "in_progress", "submitted", "dropped"];
+const { schemas, parse } = require("./schemas");
 
 const CONTEST_SELECT = `
   SELECT c.*, t.name AS team_name, u.name AS creator_name, m.role AS my_role,
@@ -70,19 +68,6 @@ function checkAssignee(db, teamId, assigneeId) {
   return assigneeId;
 }
 
-// Reads only the fields present in the body, so PATCH changes exactly what the client sent.
-function contestFields(body, { partial }) {
-  const fields = {};
-  const has = (key) => !partial || Object.prototype.hasOwnProperty.call(body, key);
-  if (has("title")) fields.title = validate.text(body.title, "title", { max: 120, label: "Title" });
-  if (has("organizer")) fields.organizer = validate.text(body.organizer, "organizer", { min: 0, max: 120, label: "Organizer" });
-  if (has("url")) fields.url = validate.optionalUrl(body.url, "url", "Link");
-  if (has("deadline")) fields.deadline = validate.dateTime(body.deadline, "deadline", "Deadline");
-  if (has("status")) fields.status = validate.oneOf(body.status ?? "planning", "status", STATUSES, "Status");
-  if (has("notes")) fields.notes = validate.text(body.notes, "notes", { min: 0, max: 2000, label: "Notes" });
-  return fields;
-}
-
 function createContestsRouter({ db, events }) {
   const router = express.Router();
   // Mounted at /api, so authentication is limited to this router's paths; unknown /api paths still reach the 404 handler.
@@ -95,26 +80,25 @@ function createContestsRouter({ db, events }) {
 
   router.get("/contests", (req, res) => {
     const userId = req.session.userId;
+    const { teamId, status } = parse(schemas.contestQuery, req.query);
     const where = [];
     const params = [userId];
-    if (req.query.teamId !== undefined) {
+    if (teamId !== undefined) {
       where.push("c.team_id = ?");
-      params.push(validate.id(req.query.teamId, "teamId", "Team id"));
+      params.push(teamId);
     }
-    if (req.query.status !== undefined) {
+    if (status !== undefined) {
       where.push("c.status = ?");
-      params.push(validate.oneOf(req.query.status, "status", STATUSES, "Status"));
+      params.push(status);
     }
     const sql = `${CONTEST_SELECT} ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY c.deadline, c.id`;
     res.json({ contests: db.prepare(sql).all(...params).map((row) => serializeContest(row, userId)) });
   });
 
   router.post("/contests", (req, res) => {
-    const body = req.body || {};
     const userId = req.session.userId;
-    const teamId = validate.id(body.teamId, "teamId", "Team");
+    const { teamId, ...f } = parse(schemas.contestCreate, req.body);
     requireMember(db, teamId, userId);
-    const f = contestFields(body, { partial: false });
     const { lastInsertRowid } = db.prepare(`
       INSERT INTO contests (team_id, title, organizer, url, deadline, status, notes, created_by)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -126,7 +110,7 @@ function createContestsRouter({ db, events }) {
 
   router.get("/contests/:id", (req, res) => {
     const userId = req.session.userId;
-    const contest = contestForUser(db, validate.id(req.params.id, "id", "Contest id"), userId);
+    const contest = contestForUser(db, parse(schemas.contestParams, req.params).id, userId);
     const tasks = db.prepare(`${TASK_SELECT} WHERE k.contest_id = ? ORDER BY k.done, k.due_date IS NULL, k.due_date, k.id`)
       .all(contest.id).map(serializeTask);
     res.json({ contest: loadContest(db, contest.id, userId), tasks });
@@ -134,11 +118,11 @@ function createContestsRouter({ db, events }) {
 
   router.patch("/contests/:id", (req, res) => {
     const userId = req.session.userId;
-    const contest = contestForUser(db, validate.id(req.params.id, "id", "Contest id"), userId);
-    const f = contestFields(req.body || {}, { partial: true });
+    const contest = contestForUser(db, parse(schemas.contestParams, req.params).id, userId);
+    const f = parse(schemas.contestPatch, req.body);
     const keys = Object.keys(f);
     if (!keys.length) throw new HttpError(400, "Nothing to update");
-    // Column names come from the fixed list in contestFields, never from the request.
+    // Column names come from the fixed keys of schemas.contestPatch (unknown keys are dropped), never from the request.
     db.prepare(`UPDATE contests SET ${keys.map((k) => `${k} = ?`).join(", ")}, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`)
       .run(...keys.map((k) => f[k]), contest.id);
     announce(contest.team_id, req, "contest", "updated", contest.id);
@@ -147,7 +131,7 @@ function createContestsRouter({ db, events }) {
 
   router.delete("/contests/:id", (req, res) => {
     const userId = req.session.userId;
-    const contest = contestForUser(db, validate.id(req.params.id, "id", "Contest id"), userId);
+    const contest = contestForUser(db, parse(schemas.contestParams, req.params).id, userId);
     if (contest.my_role !== "owner" && contest.created_by !== userId) {
       throw new HttpError(403, "Only the team owner or the person who added this contest can delete it");
     }
@@ -158,11 +142,9 @@ function createContestsRouter({ db, events }) {
 
   router.post("/contests/:id/tasks", (req, res) => {
     const userId = req.session.userId;
-    const contest = contestForUser(db, validate.id(req.params.id, "id", "Contest id"), userId);
-    const body = req.body || {};
-    const title = validate.text(body.title, "title", { max: 200, label: "Task" });
-    const assigneeId = checkAssignee(db, contest.team_id, validate.optionalId(body.assigneeId, "assigneeId", "Assignee"));
-    const dueDate = validate.optionalDate(body.dueDate, "dueDate", "Due date");
+    const contest = contestForUser(db, parse(schemas.contestParams, req.params).id, userId);
+    const { title, assigneeId: requested, dueDate } = parse(schemas.taskCreate, req.body);
+    const assigneeId = checkAssignee(db, contest.team_id, requested);
     const { lastInsertRowid } = db.prepare(`
       INSERT INTO tasks (contest_id, title, assignee_id, due_date, created_by) VALUES (?, ?, ?, ?, ?)
     `).run(contest.id, title, assigneeId, dueDate, userId);
@@ -194,17 +176,14 @@ function createContestsRouter({ db, events }) {
   });
 
   router.patch("/tasks/:id", (req, res) => {
-    const task = taskForUser(db, validate.id(req.params.id, "id", "Task id"), req.session.userId);
-    const body = req.body || {};
-    const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
+    const task = taskForUser(db, parse(schemas.taskParams, req.params).id, req.session.userId);
+    const body = parse(schemas.taskPatch, req.body);
+    // Request keys mapped to fixed column names.
     const f = {};
-    if (has("title")) f.title = validate.text(body.title, "title", { max: 200, label: "Task" });
-    if (has("assigneeId")) f.assignee_id = checkAssignee(db, task.team_id, validate.optionalId(body.assigneeId, "assigneeId", "Assignee"));
-    if (has("dueDate")) f.due_date = validate.optionalDate(body.dueDate, "dueDate", "Due date");
-    if (has("done")) {
-      if (typeof body.done !== "boolean") throw new HttpError(400, "done must be true or false", "done");
-      f.done = body.done ? 1 : 0;
-    }
+    if ("title" in body) f.title = body.title;
+    if ("assigneeId" in body) f.assignee_id = checkAssignee(db, task.team_id, body.assigneeId);
+    if ("dueDate" in body) f.due_date = body.dueDate;
+    if ("done" in body) f.done = body.done ? 1 : 0;
     const keys = Object.keys(f);
     if (!keys.length) throw new HttpError(400, "Nothing to update");
     db.prepare(`UPDATE tasks SET ${keys.map((k) => `${k} = ?`).join(", ")}, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`)
@@ -214,7 +193,7 @@ function createContestsRouter({ db, events }) {
   });
 
   router.delete("/tasks/:id", (req, res) => {
-    const task = taskForUser(db, validate.id(req.params.id, "id", "Task id"), req.session.userId);
+    const task = taskForUser(db, parse(schemas.taskParams, req.params).id, req.session.userId);
     db.prepare("DELETE FROM tasks WHERE id = ?").run(task.id);
     announce(task.team_id, req, "task", "deleted", task.id);
     res.json({ message: "Task deleted" });
@@ -223,4 +202,4 @@ function createContestsRouter({ db, events }) {
   return router;
 }
 
-module.exports = { createContestsRouter, STATUSES };
+module.exports = { createContestsRouter };

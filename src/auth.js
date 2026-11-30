@@ -2,7 +2,7 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const { HttpError, asyncHandler } = require("./errors");
-const validate = require("./validate");
+const { schemas, parse } = require("./schemas");
 
 const BCRYPT_COST = 12;
 const LOGIN_FAILED = "Invalid email or password";
@@ -31,10 +31,7 @@ function createAuthRouter({ db, events, cookieName, cookieOptions }) {
   const router = express.Router();
 
   router.post("/register", asyncHandler(async (req, res) => {
-    const body = req.body || {};
-    const name = validate.text(body.name, "name", { max: 50, label: "Name" });
-    const email = validate.email(body.email);
-    const password = validate.password(body.password);
+    const { name, email, password } = parse(schemas.register, req.body);
 
     if (db.prepare("SELECT 1 FROM users WHERE email = ?").get(email)) {
       throw new HttpError(409, "An account with this email already exists", "email");
@@ -54,11 +51,8 @@ function createAuthRouter({ db, events, cookieName, cookieOptions }) {
   }));
 
   router.post("/login", asyncHandler(async (req, res) => {
-    const { email, password } = req.body || {};
-    if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
-      throw new HttpError(400, "Email and password are required");
-    }
-    const user = db.prepare("SELECT id, name, email, password_hash FROM users WHERE email = ?").get(email.trim().toLowerCase());
+    const { email, password } = parse(schemas.login, req.body, { field: false });
+    const user = db.prepare("SELECT id, name, email, password_hash FROM users WHERE email = ?").get(email.toLowerCase());
     const valid = await bcrypt.compare(password, user ? user.password_hash : DUMMY_HASH);
     if (!user || !valid) throw new HttpError(401, LOGIN_FAILED);
     await startSession(req, user.id);

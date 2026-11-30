@@ -4,7 +4,7 @@ const express = require("express");
 const { HttpError } = require("./errors");
 const { requireAuth } = require("./auth");
 const { requireMember, requireOwner } = require("./access");
-const validate = require("./validate");
+const { schemas, parse } = require("./schemas");
 
 // 8 characters from 32 unambiguous symbols: 40 bits, easy to read aloud, hard to guess.
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -56,7 +56,7 @@ function createTeamsRouter({ db, events }) {
   });
 
   router.post("/", (req, res) => {
-    const name = validate.text((req.body || {}).name, "name", { max: 60, label: "Team name" });
+    const { name } = parse(schemas.teamName, req.body);
     const userId = req.session.userId;
     const create = db.transaction(() => {
       for (;;) {
@@ -77,7 +77,7 @@ function createTeamsRouter({ db, events }) {
   });
 
   router.post("/join", (req, res) => {
-    const code = validate.text((req.body || {}).inviteCode, "inviteCode", { max: 20, label: "Invite code" }).toUpperCase();
+    const { inviteCode: code } = parse(schemas.join, req.body);
     const team = db.prepare("SELECT id FROM teams WHERE invite_code = ?").get(code);
     if (!team) throw new HttpError(404, "No team uses this invite code", "inviteCode");
     const userId = req.session.userId;
@@ -91,7 +91,7 @@ function createTeamsRouter({ db, events }) {
   });
 
   router.get("/:teamId", (req, res) => {
-    const teamId = validate.id(req.params.teamId, "teamId", "Team id");
+    const { teamId } = parse(schemas.teamParams, req.params);
     requireMember(db, teamId, req.session.userId);
     const members = db.prepare(`
       SELECT u.id, u.name, u.email, m.role, m.joined_at
@@ -103,16 +103,16 @@ function createTeamsRouter({ db, events }) {
   });
 
   router.patch("/:teamId", (req, res) => {
-    const teamId = validate.id(req.params.teamId, "teamId", "Team id");
+    const { teamId } = parse(schemas.teamParams, req.params);
     requireOwner(db, teamId, req.session.userId);
-    const name = validate.text((req.body || {}).name, "name", { max: 60, label: "Team name" });
+    const { name } = parse(schemas.teamName, req.body);
     db.prepare("UPDATE teams SET name = ? WHERE id = ?").run(name, teamId);
     announce(teamId, req, "team", "updated", teamId);
     res.json({ message: "Team renamed", team: teamSummary(db, teamId, req.session.userId) });
   });
 
   router.delete("/:teamId", (req, res) => {
-    const teamId = validate.id(req.params.teamId, "teamId", "Team id");
+    const { teamId } = parse(schemas.teamParams, req.params);
     requireOwner(db, teamId, req.session.userId);
     announce(teamId, req, "team", "deleted", teamId);
     db.prepare("DELETE FROM teams WHERE id = ?").run(teamId);   // memberships, contests and tasks cascade
@@ -121,7 +121,7 @@ function createTeamsRouter({ db, events }) {
   });
 
   router.post("/:teamId/invite-code", (req, res) => {
-    const teamId = validate.id(req.params.teamId, "teamId", "Team id");
+    const { teamId } = parse(schemas.teamParams, req.params);
     requireOwner(db, teamId, req.session.userId);
     for (;;) {
       try {
@@ -137,8 +137,7 @@ function createTeamsRouter({ db, events }) {
 
   // The owner removes a member, or a member leaves. Their open tasks in this team become unassigned.
   router.delete("/:teamId/members/:userId", (req, res) => {
-    const teamId = validate.id(req.params.teamId, "teamId", "Team id");
-    const targetId = validate.id(req.params.userId, "userId", "User id");
+    const { teamId, userId: targetId } = parse(schemas.memberParams, req.params);
     const me = req.session.userId;
     const myRole = requireMember(db, teamId, me);
     if (targetId === me) {

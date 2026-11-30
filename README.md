@@ -34,7 +34,7 @@ How we work together (branches, commits, reviews): [CONTRIBUTING.md](CONTRIBUTIN
 | Layer | Technology |
 |---|---|
 | Frontend | HTML, CSS, vanilla JavaScript modules, `fetch()` |
-| Backend | Node.js 22+, Express 4, express-session, bcryptjs |
+| Backend | Node.js 22+, Express 4, express-session, bcryptjs, zod |
 | Realtime | Socket.IO 4, authenticated with the same session cookie |
 | Database | SQLite through better-sqlite3 |
 | Tests and CI | `node:test`, socket.io-client, GitHub Actions (Node 22 and 24) |
@@ -182,7 +182,7 @@ Deleting a team cascades to its memberships, contests and tasks; deleting a cont
 | R3 | Parameterized SQL only | Every `db.prepare(...)` uses `?`; the two dynamic `UPDATE`s build column names from a fixed list (`src/contests.js`) |
 | R4 | Full CRUD on the main resource | Contests: `GET/POST /api/contests`, `GET/PATCH/DELETE /api/contests/:id` |
 | R5 | Correct status codes | 200, 201, 400, 401, 403, 404, 409, 413, 500 (`src/app.js` error handler) |
-| R6 | Server-side validation, duplicate email 409 | `src/validate.js`, `POST /api/register` in `src/auth.js` |
+| R6 | Server-side validation, duplicate email 409 | zod schemas in `src/schemas.js` for every body, query and URL parameter; `POST /api/register` in `src/auth.js` |
 | R7 | bcrypt, cost 10 or more | bcryptjs cost 12 (`src/auth.js`); `tests/test-login.js` checks the stored hashes |
 | R8 | httpOnly + sameSite cookie, regenerate on login, destroy on logout, one login error message | `src/app.js` (cookie), `startSession` and `/logout` in `src/auth.js`; unknown emails are compared against a dummy hash so both failures take the same time |
 | R9 | `requireAuth` on every private route | `src/auth.js`; used by the teams and contests routers; `tests/test-session.js` calls every private route without a session |
@@ -195,7 +195,7 @@ Extension: **team-based authorization with roles** (owner/member, invite codes, 
 ## Security tests
 
 ```sh
-npm test                               # all tests (19), about 2 seconds
+npm test                               # all tests (24), about 2 seconds
 node --test tests/test-isolation.js    # one file
 ```
 
@@ -207,6 +207,7 @@ Each test file starts its own server on a free port with a throwaway database; n
 | `tests/test-isolation.js` | User B sees none of User A's team data and gets 404 for every read or write by id; members get 403 for owner actions; the request body cannot set owner, creator or team; a removed member loses access at once |
 | `tests/test-session.js` | A cookie saved before logout is rejected afterwards; every private route answers 401 without a session; signing in issues a new session id |
 | `tests/test-realtime.js` | Sockets without a session are refused; only team members receive a team's events; a new team streams to its creator at once; removal and logout cut the stream |
+| `tests/test-validation.js` | Arrays, objects and numbers in text fields, malformed ids and non-boolean `done` get 400 with the field name; non-object bodies are rejected; PATCH ignores unknown keys |
 
 GitHub Actions runs the tests on Node 22 and 24 for every pull request; `main` only accepts reviewed pull requests with passing tests.
 
@@ -221,7 +222,7 @@ GitHub Actions runs the tests on Node 22 and 24 for every pull request; `main` o
 
 - Started from the Week 11 Research Portal lab (registration, login, sessions, `requireAuth`, owner checks and the three test scripts). Changed: projects became teams, memberships, contests and tasks; ownership checks became membership and role checks in `src/access.js`; the tests run in-process against a throwaway database.
 - The Socket.IO setup follows the Week 12 real-time chat lab, extended with session authentication and per-team rooms.
-- Libraries: Express, express-session, better-sqlite3, bcryptjs, dotenv, Socket.IO.
+- Libraries: Express, express-session, better-sqlite3, bcryptjs, zod, dotenv, Socket.IO.
 
 ## AI tools
 
