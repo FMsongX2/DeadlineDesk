@@ -27,10 +27,10 @@ function startSession(req, userId) {
 
 const publicUser = (user) => ({ id: user.id, name: user.name, email: user.email });
 
-function createAuthRouter({ db, events, cookieName, cookieOptions }) {
+function createAuthRouter({ db, events, limits, cookieName, cookieOptions }) {
   const router = express.Router();
 
-  router.post("/register", asyncHandler(async (req, res) => {
+  router.post("/register", limits.register, asyncHandler(async (req, res) => {
     const { name, email, password } = parse(schemas.register, req.body);
 
     if (db.prepare("SELECT 1 FROM users WHERE email = ?").get(email)) {
@@ -50,7 +50,7 @@ function createAuthRouter({ db, events, cookieName, cookieOptions }) {
     res.status(201).json({ message: "Account created", user });
   }));
 
-  router.post("/login", asyncHandler(async (req, res) => {
+  router.post("/login", limits.loginPerIp, limits.loginPerAccount, asyncHandler(async (req, res) => {
     const { email, password } = parse(schemas.login, req.body, { field: false });
     const user = db.prepare("SELECT id, name, email, password_hash FROM users WHERE email = ?").get(email.toLowerCase());
     const valid = await bcrypt.compare(password, user ? user.password_hash : DUMMY_HASH);

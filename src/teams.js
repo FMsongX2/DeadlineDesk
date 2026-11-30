@@ -39,7 +39,7 @@ const serializeTeam = (row) => ({
   createdAt: row.created_at,
 });
 
-function createTeamsRouter({ db, events }) {
+function createTeamsRouter({ db, events, limits }) {
   const router = express.Router();
   router.use(requireAuth);
 
@@ -76,7 +76,7 @@ function createTeamsRouter({ db, events }) {
     res.status(201).json({ message: "Team created", team: teamSummary(db, teamId, userId) });
   });
 
-  router.post("/join", (req, res) => {
+  router.post("/join", limits.join, (req, res) => {
     const { inviteCode: code } = parse(schemas.join, req.body);
     const team = db.prepare("SELECT id FROM teams WHERE invite_code = ?").get(code);
     if (!team) throw new HttpError(404, "No team uses this invite code", "inviteCode");
