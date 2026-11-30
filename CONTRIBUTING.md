@@ -64,7 +64,7 @@ These are the course requirements in the form a reviewer checks them.
 | Secrets live in `.env`; new variables are added to `.env.example` with a placeholder | R12 |
 | Every security-relevant change comes with a test in `tests/` | R12 |
 
-Style: Node.js CommonJS, 2-space indentation, semicolons, `const` by default, early returns for errors. Keep route handlers short; shared checks live in `src/access.js` and `src/validate.js`.
+Style: Node.js CommonJS, 2-space indentation, semicolons, `const` by default, early returns for errors. Keep route handlers short; shared checks live in `src/access.js` and request schemas in `src/schemas.js`.
 
 ## Definition of done
 
