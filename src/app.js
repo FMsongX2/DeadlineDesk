@@ -3,6 +3,7 @@ const EventEmitter = require("events");
 const path = require("path");
 const express = require("express");
 const session = require("express-session");
+const helmet = require("helmet");
 const { HttpError } = require("./errors");
 const { createAuthRouter } = require("./auth");
 const { createTeamsRouter } = require("./teams");
@@ -18,7 +19,28 @@ function createApp({ db, sessionSecret, cookieSecure = false }) {
   const events = new EventEmitter();
   const cookieOptions = { httpOnly: true, sameSite: "lax", secure: cookieSecure };
 
-  app.disable("x-powered-by");
+  // Security headers. The frontend loads only its own files and has no inline scripts or style attributes,
+  // so the policy allows nothing but this origin. HTTPS-only headers are sent only when the app runs on HTTPS.
+  app.use(helmet({
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: {
+        "default-src": ["'self'"],
+        "script-src": ["'self'"],
+        "style-src": ["'self'"],
+        "img-src": ["'self'", "data:"],
+        "connect-src": ["'self'"],   // fetch() and the Socket.IO WebSocket go to this origin only
+        "font-src": ["'self'"],
+        "object-src": ["'none'"],
+        "base-uri": ["'self'"],
+        "form-action": ["'self'"],
+        "frame-ancestors": ["'none'"],
+        ...(cookieSecure ? { "upgrade-insecure-requests": [] } : {}),
+      },
+    },
+    xFrameOptions: { action: "deny" },
+    strictTransportSecurity: cookieSecure,
+  }));
   if (cookieSecure) app.set("trust proxy", 1);
   app.use(express.json({ limit: "20kb" }));
 

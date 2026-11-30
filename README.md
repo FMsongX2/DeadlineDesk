@@ -34,7 +34,7 @@ How we work together (branches, commits, reviews): [CONTRIBUTING.md](CONTRIBUTIN
 | Layer | Technology |
 |---|---|
 | Frontend | HTML, CSS, vanilla JavaScript modules, `fetch()` |
-| Backend | Node.js 22+, Express 4, express-session, express-rate-limit, bcryptjs, zod |
+| Backend | Node.js 22+, Express 4, express-session, helmet, express-rate-limit, bcryptjs, zod |
 | Realtime | Socket.IO 4, authenticated with the same session cookie |
 | Database | SQLite through better-sqlite3 |
 | Tests and CI | `node:test`, socket.io-client, GitHub Actions (Node 22 and 24) |
@@ -194,10 +194,12 @@ Deleting a team cascades to its memberships, contests and tasks; deleting a cont
 
 Extension: **team-based authorization with roles** (owner/member, invite codes, removal) and **live updates over Socket.IO** that reuse the session and the membership table, so realtime can never show a team's activity to an outsider.
 
+Security hardening beyond R1–R12: a same-origin-only Content-Security-Policy and hardening headers with helmet (`src/app.js`), rate limits on sign-in, sign-up and invite codes (`src/limits.js`), zod schemas for every request (`src/schemas.js`) and sessions stored in SQLite (`src/session-store.js`).
+
 ## Security tests
 
 ```sh
-npm test                               # all tests (30), about 6 seconds
+npm test                               # all tests (32), about 6 seconds
 node --test tests/test-isolation.js    # one file
 ```
 
@@ -211,12 +213,13 @@ Each test file starts its own server on a free port with a throwaway database; n
 | `tests/test-realtime.js` | Sockets without a session are refused; only team members receive a team's events; a new team streams to its creator at once; removal and logout cut the stream |
 | `tests/test-validation.js` | Arrays, objects and numbers in text fields, malformed ids and non-boolean `done` get 400 with the field name; non-object bodies are rejected; PATCH ignores unknown keys |
 | `tests/test-rate-limit.js` | The 11th failed sign-in for an email gets 429 while correct sign-ins never count; unknown emails are limited the same way; invite-code guessing stops after 20 wrong codes; limits are announced in `RateLimit` headers |
+| `tests/test-headers.js` | The page carries a same-origin-only Content-Security-Policy (no inline scripts or styles, no framing); pages and API responses send `nosniff`, `DENY` framing and `no-referrer`, and no `X-Powered-By` |
 
 GitHub Actions runs the tests on Node 22 and 24 for every pull request; `main` only accepts reviewed pull requests with passing tests.
 
 ## Known limitations
 
-- No security headers yet ([#11](../../issues/11)); CSRF relies on `SameSite=Lax` cookies and JSON-only bodies until [#12](../../issues/12).
+- CSRF relies on `SameSite=Lax` cookies and JSON-only bodies until [#12](../../issues/12).
 - Rate limits are counted per server process in memory and keyed by IP; behind a shared proxy all users share the per-network limits.
 - No email verification or password reset; contest deadlines are not imported from contest websites.
 - An open socket keeps receiving events until it disconnects even if its session expires in the meantime; the data itself always goes through the checked API.
@@ -225,7 +228,7 @@ GitHub Actions runs the tests on Node 22 and 24 for every pull request; `main` o
 
 - Started from the Week 11 Research Portal lab (registration, login, sessions, `requireAuth`, owner checks and the three test scripts). Changed: projects became teams, memberships, contests and tasks; ownership checks became membership and role checks in `src/access.js`; the tests run in-process against a throwaway database.
 - The Socket.IO setup follows the Week 12 real-time chat lab, extended with session authentication and per-team rooms.
-- Libraries: Express, express-session, express-rate-limit, better-sqlite3, bcryptjs, zod, dotenv, Socket.IO.
+- Libraries: Express, express-session, express-rate-limit, helmet, better-sqlite3, bcryptjs, zod, dotenv, Socket.IO.
 
 ## AI tools
 
