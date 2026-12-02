@@ -235,4 +235,5 @@ GitHub Actions runs the tests on Node 22 and 24 for every pull request; `main` o
 ## AI tools
 
 - **Claude (Anthropic), through a coding agent**: drafted backend, frontend, tests and documentation from the team's design decisions.
-- **ElevenLabs text-to-speech**: the narration voice of the presentation video, read from our script (`eleven_multilingual_v2`, voice "Will").
+- **Gemini (Google), through the Antigravity CLI**: wrote the narration script of the presentation video from our slides and README; we checked every fact against the code.
+- **ElevenLabs text-to-speech**: reads that script as the video's narration voice (`eleven_multilingual_v2`, voice "Will").
