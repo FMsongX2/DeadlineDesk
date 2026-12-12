@@ -14,7 +14,7 @@ Final project for Advanced Web Programming, Seoultech, Fall 2026. Presentation s
 |---|---|---|
 | Hajung Yang | [@FMsongX2](https://github.com/FMsongX2) | Backend and database: Express API, SQLite schema, sessions and authorization, Socket.IO server, security tests, CI, demo data |
 | Siho Han | [@nLiCo](https://github.com/nLiCo) | Frontend and UX: single-page app in `public/`, API client, dashboard, team and contest screens, realtime client |
-| Jaeyun Sim | [@simsgood2](https://github.com/simsgood2) | Security hardening and tests: rate limiting, security headers, CSRF check, schema validation, persistent sessions ([#10](../../issues/10)–[#14](../../issues/14)) |
+| Jaeyun Sim | [@simsgood2](https://github.com/simsgood2) | Security hardening and tests: rate limiting, security headers, CSRF check, schema validation, persistent sessions ([#10](https://github.com/FMsongX2/DeadlineDesk/issues/10)–[#14](https://github.com/FMsongX2/DeadlineDesk/issues/14)) |
 
 How we work together (branches, commits, reviews): [CONTRIBUTING.md](CONTRIBUTING.md).
 
